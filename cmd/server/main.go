@@ -3,9 +3,8 @@ package main
 import (
 	"fmt"
 	"log"
-	"os"
-	"os/signal"
 
+	"github.com/bootdotdev/learn-pub-sub-starter/internal/gamelogic"
 	"github.com/bootdotdev/learn-pub-sub-starter/internal/pubsub"
 	"github.com/bootdotdev/learn-pub-sub-starter/internal/routing"
 	amqp "github.com/rabbitmq/amqp091-go"
@@ -28,11 +27,34 @@ func main() {
 	}
 	defer ch.Close()
 
-	pubsub.PublishJSON(ch, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{IsPaused: true})
+	gamelogic.PrintServerHelp()
+	for {
+		words := gamelogic.GetInput()
+		if len(words) == 0 {
+			continue
+		}
 
-	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, os.Interrupt)
-	<-sig
+		if words[0] == "pause" {
+			fmt.Println("Pausing...")
+			err = pubsub.PublishJSON(ch, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{IsPaused: true})
+			if err != nil {
+				log.Println("Failed to publish pause message:", err)
+			}
+		} else if words[0] == "resume" {
+			fmt.Println("Resuming...")
+			err = pubsub.PublishJSON(ch, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{IsPaused: false})
+			if err != nil {
+				log.Println("Failed to publish resume message:", err)
+			}
+		} else if words[0] == "quit" {
+			fmt.Println("Quitting...")
+			break
+		} else if words[0] == "help" {
+			gamelogic.PrintServerHelp()
+		} else {
+			fmt.Println("Unknown command: " + words[0])
+		}
+	}
 
 	fmt.Println("Shutting down...")
 }
