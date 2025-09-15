@@ -26,12 +26,16 @@ func main() {
 		log.Fatalf("Failed to get username: %s", err)
 	}
 
-	_, _, err = pubsub.DeclareAndBind(conn, routing.ExchangePerilDirect, fmt.Sprintf("%s.%s", routing.PauseKey, username), routing.PauseKey, pubsub.QueueTypeTransient)
+	_, queue, err := pubsub.DeclareAndBind(conn, routing.ExchangePerilDirect, fmt.Sprintf("%s.%s", routing.PauseKey, username), routing.PauseKey, pubsub.QueueTypeTransient)
 	if err != nil {
-		log.Fatalf("Failed to declare and bind queue: %s", err)
+		log.Fatalf("Failed to declare and bind pause queue: %s", err)
 	}
 
 	gameState := gamelogic.NewGameState(username)
+	err = pubsub.SubscribeJSON(conn, routing.ExchangePerilDirect, queue.Name, routing.PauseKey, pubsub.QueueTypeTransient, handlerPause(gameState))
+	if err != nil {
+		log.Fatalf("Failed to subscribe to pause queue: %s", err)
+	}
 
 	for loop := true; loop; {
 		words := gamelogic.GetInput()
@@ -66,4 +70,11 @@ func main() {
 	}
 
 	fmt.Println("Shutting down...")
+}
+
+func handlerPause(gs *gamelogic.GameState) func(state routing.PlayingState) {
+	return func(state routing.PlayingState) {
+		defer fmt.Print("> ")
+		gs.HandlePause(state)
+	}
 }
