@@ -3,9 +3,18 @@ package pubsub
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 
 	amqp "github.com/rabbitmq/amqp091-go"
+)
+
+type AckType int
+
+const (
+	AckTypeAck AckType = iota
+	AckTypeNackRequeue
+	AckTypeNackDiscard
 )
 
 func PublishJSON[T any](ch *amqp.Channel, exchange, key string, val T) error {
@@ -26,7 +35,7 @@ func SubscribeJSON[T any](
 	queueName,
 	key string,
 	queueType simpleQueueType,
-	handler func(T),
+	handler func(T) AckType,
 ) error {
 	ch, _, err := DeclareAndBind(conn, exchange, queueName, key, queueType)
 	if err != nil {
@@ -45,8 +54,17 @@ func SubscribeJSON[T any](
 			if err != nil {
 				log.Fatal(err)
 			}
-			handler(val)
-			err = d.Ack(false)
+			ackType := handler(val)
+			switch ackType {
+			case AckTypeAck:
+				err = d.Ack(false)
+			case AckTypeNackRequeue:
+				err = d.Nack(false, true)
+			case AckTypeNackDiscard:
+				err = d.Nack(false, false)
+			default:
+				err = fmt.Errorf("unknown ack type: %v", ackType)
+			}
 			if err != nil {
 				log.Fatal(err)
 			}

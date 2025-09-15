@@ -83,16 +83,27 @@ func main() {
 	fmt.Println("Shutting down...")
 }
 
-func handlerPause(gs *gamelogic.GameState) func(state routing.PlayingState) {
-	return func(state routing.PlayingState) {
+func handlerPause(gs *gamelogic.GameState) func(state routing.PlayingState) pubsub.AckType {
+	return func(state routing.PlayingState) pubsub.AckType {
 		defer fmt.Print("> ")
 		gs.HandlePause(state)
+		return pubsub.AckTypeAck
 	}
 }
 
-func handlerMove(gs *gamelogic.GameState) func(move gamelogic.ArmyMove) {
-	return func(move gamelogic.ArmyMove) {
+func handlerMove(gs *gamelogic.GameState) func(move gamelogic.ArmyMove) pubsub.AckType {
+	return func(move gamelogic.ArmyMove) pubsub.AckType {
 		defer fmt.Print("> ")
-		gs.HandleMove(move)
+		outcome := gs.HandleMove(move)
+		switch outcome {
+		case gamelogic.MoveOutComeSafe:
+			return pubsub.AckTypeAck
+		case gamelogic.MoveOutcomeMakeWar:
+			return pubsub.AckTypeAck
+		case gamelogic.MoveOutcomeSamePlayer:
+			return pubsub.AckTypeNackDiscard
+		default:
+			return pubsub.AckTypeNackDiscard
+		}
 	}
 }
