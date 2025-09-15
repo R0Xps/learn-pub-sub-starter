@@ -33,30 +33,30 @@ func main() {
 	}
 
 	gamelogic.PrintServerHelp()
-	for {
+	for loop := true; loop; {
 		words := gamelogic.GetInput()
 		if len(words) == 0 {
 			continue
 		}
-
-		if words[0] == "pause" {
+		switch words[0] {
+		case "pause":
 			fmt.Println("Pausing...")
 			err = pubsub.PublishJSON(ch, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{IsPaused: true})
 			if err != nil {
 				log.Println("Failed to publish pause message:", err)
 			}
-		} else if words[0] == "resume" {
+		case "resume":
 			fmt.Println("Resuming...")
 			err = pubsub.PublishJSON(ch, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{IsPaused: false})
 			if err != nil {
 				log.Println("Failed to publish resume message:", err)
 			}
-		} else if words[0] == "quit" {
+		case "quit":
 			fmt.Println("Quitting...")
-			break
-		} else if words[0] == "help" {
+			loop = false
+		case "help":
 			gamelogic.PrintServerHelp()
-		} else {
+		default:
 			fmt.Println("Unknown command: " + words[0])
 		}
 	}
