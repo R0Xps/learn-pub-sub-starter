@@ -26,7 +26,7 @@ func main() {
 		log.Fatalf("Failed to get username: %s", err)
 	}
 
-	_, queue, err := pubsub.DeclareAndBind(conn, routing.ExchangePerilDirect, fmt.Sprintf("%s.%s", routing.PauseKey, username), routing.PauseKey, pubsub.QueueTypeTransient)
+	ch, queue, err := pubsub.DeclareAndBind(conn, routing.ExchangePerilDirect, fmt.Sprintf("%s.%s", routing.PauseKey, username), routing.PauseKey, pubsub.QueueTypeTransient)
 	if err != nil {
 		log.Fatalf("Failed to declare and bind pause queue: %s", err)
 	}
@@ -35,6 +35,11 @@ func main() {
 	err = pubsub.SubscribeJSON(conn, routing.ExchangePerilDirect, queue.Name, routing.PauseKey, pubsub.QueueTypeTransient, handlerPause(gameState))
 	if err != nil {
 		log.Fatalf("Failed to subscribe to pause queue: %s", err)
+	}
+
+	err = pubsub.SubscribeJSON(conn, routing.ExchangePerilTopic, fmt.Sprintf("%s.%s", routing.ArmyMovesPrefix, username), fmt.Sprintf("%s.*", routing.ArmyMovesPrefix), pubsub.QueueTypeTransient, handlerMove(gameState))
+	if err != nil {
+		log.Fatalf("Failed to subscribe to move queue: %s", err)
 	}
 
 	for loop := true; loop; {
@@ -50,9 +55,15 @@ func main() {
 				log.Println(err)
 			}
 		case "move":
-			_, err = gameState.CommandMove(words)
+			mv, err := gameState.CommandMove(words)
 			if err != nil {
 				log.Println(err)
+			}
+			err = pubsub.PublishJSON(ch, routing.ExchangePerilTopic, fmt.Sprintf("%s.%s", routing.ArmyMovesPrefix, username), mv)
+			if err != nil {
+				log.Println(err)
+			} else {
+				fmt.Println("Move published successfully!")
 			}
 		case "status":
 			gameState.CommandStatus()
@@ -76,5 +87,12 @@ func handlerPause(gs *gamelogic.GameState) func(state routing.PlayingState) {
 	return func(state routing.PlayingState) {
 		defer fmt.Print("> ")
 		gs.HandlePause(state)
+	}
+}
+
+func handlerMove(gs *gamelogic.GameState) func(move gamelogic.ArmyMove) {
+	return func(move gamelogic.ArmyMove) {
+		defer fmt.Print("> ")
+		gs.HandleMove(move)
 	}
 }
