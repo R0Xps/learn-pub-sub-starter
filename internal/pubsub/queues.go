@@ -1,6 +1,9 @@
 package pubsub
 
-import amqp "github.com/rabbitmq/amqp091-go"
+import (
+	"github.com/bootdotdev/learn-pub-sub-starter/internal/routing"
+	amqp "github.com/rabbitmq/amqp091-go"
+)
 
 type simpleQueueType int
 
@@ -25,7 +28,7 @@ func DeclareAndBind(
 	autoDelete := queueType == QueueTypeTransient
 	exclusive := queueType == QueueTypeTransient
 
-	queue, err := ch.QueueDeclare(queueName, durable, autoDelete, exclusive, false, nil)
+	queue, err := ch.QueueDeclare(queueName, durable, autoDelete, exclusive, false, amqp.Table{"x-dead-letter-exchange": routing.ExchangePerilDeadLetters})
 	if err != nil {
 		return nil, amqp.Queue{}, err
 	}
