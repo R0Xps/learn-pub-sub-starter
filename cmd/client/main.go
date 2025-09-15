@@ -37,9 +37,14 @@ func main() {
 		log.Fatalf("Failed to subscribe to pause queue: %s", err)
 	}
 
-	err = pubsub.SubscribeJSON(conn, routing.ExchangePerilTopic, fmt.Sprintf("%s.%s", routing.ArmyMovesPrefix, username), fmt.Sprintf("%s.*", routing.ArmyMovesPrefix), pubsub.QueueTypeTransient, handlerMove(gameState))
+	err = pubsub.SubscribeJSON(conn, routing.ExchangePerilTopic, fmt.Sprintf("%s.%s", routing.ArmyMovesPrefix, username), fmt.Sprintf("%s.*", routing.ArmyMovesPrefix), pubsub.QueueTypeTransient, handlerMove(gameState, ch))
 	if err != nil {
 		log.Fatalf("Failed to subscribe to move queue: %s", err)
+	}
+
+	err = pubsub.SubscribeJSON(conn, routing.ExchangePerilTopic, routing.WarRecognitionsPrefix, fmt.Sprintf("%s.*", routing.WarRecognitionsPrefix), pubsub.QueueTypeDurable, handlerWar(gameState))
+	if err != nil {
+		log.Fatalf("Failed to subscribe to war recognitions queue: %s", err)
 	}
 
 	for loop := true; loop; {
@@ -58,6 +63,7 @@ func main() {
 			mv, err := gameState.CommandMove(words)
 			if err != nil {
 				log.Println(err)
+				break
 			}
 			err = pubsub.PublishJSON(ch, routing.ExchangePerilTopic, fmt.Sprintf("%s.%s", routing.ArmyMovesPrefix, username), mv)
 			if err != nil {
@@ -81,29 +87,4 @@ func main() {
 	}
 
 	fmt.Println("Shutting down...")
-}
-
-func handlerPause(gs *gamelogic.GameState) func(state routing.PlayingState) pubsub.AckType {
-	return func(state routing.PlayingState) pubsub.AckType {
-		defer fmt.Print("> ")
-		gs.HandlePause(state)
-		return pubsub.AckTypeAck
-	}
-}
-
-func handlerMove(gs *gamelogic.GameState) func(move gamelogic.ArmyMove) pubsub.AckType {
-	return func(move gamelogic.ArmyMove) pubsub.AckType {
-		defer fmt.Print("> ")
-		outcome := gs.HandleMove(move)
-		switch outcome {
-		case gamelogic.MoveOutComeSafe:
-			return pubsub.AckTypeAck
-		case gamelogic.MoveOutcomeMakeWar:
-			return pubsub.AckTypeAck
-		case gamelogic.MoveOutcomeSamePlayer:
-			return pubsub.AckTypeNackDiscard
-		default:
-			return pubsub.AckTypeNackDiscard
-		}
-	}
 }
