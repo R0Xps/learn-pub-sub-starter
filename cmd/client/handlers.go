@@ -41,20 +41,29 @@ func handlerMove(gs *gamelogic.GameState, ch *amqp.Channel) func(move gamelogic.
 	}
 }
 
-func handlerWar(gs *gamelogic.GameState) func(rw gamelogic.RecognitionOfWar) pubsub.AckType {
+func handlerWar(gs *gamelogic.GameState, ch *amqp.Channel) func(rw gamelogic.RecognitionOfWar) pubsub.AckType {
 	return func(rw gamelogic.RecognitionOfWar) pubsub.AckType {
 		defer fmt.Print("> ")
-		outcome, _, _ := gs.HandleWar(rw)
+		outcome, winner, loser := gs.HandleWar(rw)
+
 		switch outcome {
 		case gamelogic.WarOutcomeNotInvolved:
 			return pubsub.AckTypeNackRequeue
 		case gamelogic.WarOutcomeNoUnits:
 			return pubsub.AckTypeNackDiscard
-		case gamelogic.WarOutcomeOpponentWon:
-			return pubsub.AckTypeAck
-		case gamelogic.WarOutcomeYouWon:
+		case gamelogic.WarOutcomeOpponentWon, gamelogic.WarOutcomeYouWon:
+			resultMsg := fmt.Sprintf("%s won a war against %s", winner, loser)
+			err := publishLog(ch, gs.GetUsername(), resultMsg)
+			if err != nil {
+				return pubsub.AckTypeNackRequeue
+			}
 			return pubsub.AckTypeAck
 		case gamelogic.WarOutcomeDraw:
+			resultMsg := fmt.Sprintf("A war between %s and %s resulted in a draw", winner, loser)
+			err := publishLog(ch, gs.GetUsername(), resultMsg)
+			if err != nil {
+				return pubsub.AckTypeNackRequeue
+			}
 			return pubsub.AckTypeAck
 		default:
 			log.Println("error: unknown war outcome")

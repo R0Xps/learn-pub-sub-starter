@@ -42,7 +42,7 @@ func main() {
 		log.Fatalf("Failed to subscribe to move queue: %s", err)
 	}
 
-	err = pubsub.SubscribeJSON(conn, routing.ExchangePerilTopic, routing.WarRecognitionsPrefix, fmt.Sprintf("%s.*", routing.WarRecognitionsPrefix), pubsub.QueueTypeDurable, handlerWar(gameState))
+	err = pubsub.SubscribeJSON(conn, routing.ExchangePerilTopic, routing.WarRecognitionsPrefix, fmt.Sprintf("%s.*", routing.WarRecognitionsPrefix), pubsub.QueueTypeDurable, handlerWar(gameState, ch))
 	if err != nil {
 		log.Fatalf("Failed to subscribe to war recognitions queue: %s", err)
 	}
