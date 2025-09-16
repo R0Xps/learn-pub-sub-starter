@@ -27,9 +27,9 @@ func main() {
 	}
 	defer ch.Close()
 
-	_, _, err = pubsub.DeclareAndBind(conn, routing.ExchangePerilTopic, "game_logs", fmt.Sprintf("%s.*", routing.GameLogSlug), pubsub.QueueTypeDurable)
+	err = pubsub.SubscribeGob(conn, routing.ExchangePerilTopic, routing.GameLogSlug, fmt.Sprintf("%s.*", routing.GameLogSlug), pubsub.QueueTypeDurable, handlerLogs())
 	if err != nil {
-		log.Println("Failed to declare and publish game logs queue:", err)
+		log.Println("Failed to subscribe to game logs queue:", err)
 	}
 
 	gamelogic.PrintServerHelp()
